@@ -23,7 +23,7 @@ Your passage, saved words, notes, essay, translation, and video link/transcript 
 
 - **PDF & DOCX extraction** runs locally in your browser via PDF.js (`legacy` build with jsDelivr/unpkg fallback) and Mammoth; uploaded files are never sent to a server.
 - **Word lookup** fetches quick definitions, phonetics, and pronunciation audio from the public Dictionary API (`api.dictionaryapi.dev`) and links directly to **Cambridge Dictionary US** (`dictionary.cambridge.org/us/`).
-- **Audio** uses pronunciation MP3s for words when available, with browser Web Speech (`speechSynthesis`) for words, sentences, passages, and essays.
+- **Audio** streams US English TTS MP3 audio for words, sentences, passages, and essays (with automatic fallback to browser `speechSynthesis` when offline and local voices are available).
 - **Essay translation** sends text to the MyMemory translation API (anonymous limit: 5,000 characters/day, chunked below 500 bytes per request). Avoid translating private or sensitive text.
 
 ## Put it online

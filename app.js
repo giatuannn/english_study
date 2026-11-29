@@ -81,6 +81,7 @@ let audioSessionId = 0;
 let activeAudioKey = null;
 let activeAudioElement = null;
 let activeAudioCleanup = null;
+let activeAudioAbort = null;
 
 // --- Page Navigation (Hash Router) ---
 function getPageFromHash() {
@@ -142,6 +143,11 @@ showPage(getPageFromHash());
 function stopAllAudio() {
   audioSessionId += 1;
   activeAudioKey = null;
+  if (typeof activeAudioAbort === 'function') {
+    const abort = activeAudioAbort;
+    activeAudioAbort = null;
+    abort();
+  }
   if (activeAudioElement) {
     activeAudioElement.pause();
     activeAudioElement.currentTime = 0;
@@ -169,15 +175,15 @@ function selectEnglishVoice() {
   );
 }
 
-function splitSpeechChunks(text, maxChars = 220) {
+function splitSpeechChunks(text, maxChars = 180) {
   const normalized = text.replace(/\s+/g, ' ').trim();
   if (!normalized) return [];
-  const rawSentences = normalized.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) ?? [normalized];
+  const rawSentences = normalized.match(/[^.!?\n]+(?:[.!?]+(?=\s|$)|$)/g) ?? [normalized];
   const chunks = [];
 
   for (const raw of rawSentences) {
     const sentence = raw.trim();
-    if (!sentence) continue;
+    if (!sentence || !/[\p{L}\p{N}]/u.test(sentence)) continue;
     if (sentence.length <= maxChars) {
       chunks.push(sentence);
       continue;
@@ -196,7 +202,109 @@ function splitSpeechChunks(text, maxChars = 220) {
   return chunks;
 }
 
-function speakText({ key, text, rate = 1, onStart, onProgress, onEnd, onError }) {
+function getTtsAudioUrls(chunk) {
+  const encoded = encodeURIComponent(chunk);
+  const urls = [
+    `https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=en-US&client=gtx&q=${encoded}`,
+    `https://translate.google.com/translate_tts?ie=UTF-8&tl=en-US&client=tw-ob&q=${encoded}`,
+  ];
+  if (chunk.length <= 40) {
+    urls.push(`https://dict.youdao.com/dictvoice?type=2&audio=${encoded}`);
+  }
+  return urls;
+}
+
+function playSingleAudioUrl(url, rate, session) {
+  return new Promise((resolve, reject) => {
+    if (session !== audioSessionId) {
+      resolve('stopped');
+      return;
+    }
+
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.src = url;
+    audio.playbackRate = Number(rate) || 1;
+    activeAudioElement = audio;
+
+    let settled = false;
+    const loadTimeoutId = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      audio.pause();
+      if (activeAudioElement === audio) activeAudioElement = null;
+      if (activeAudioAbort === abortPlayback) activeAudioAbort = null;
+      reject(new Error('Audio timed out while loading.'));
+    }, 10000);
+
+    const finish = (outcome, error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(loadTimeoutId);
+      audio.onloadedmetadata = null;
+      audio.onplaying = null;
+      audio.onended = null;
+      audio.onerror = null;
+      if (activeAudioElement === audio) activeAudioElement = null;
+      if (activeAudioAbort === abortPlayback) activeAudioAbort = null;
+      if (error) reject(error);
+      else resolve(outcome);
+    };
+
+    const abortPlayback = () => {
+      audio.pause();
+      finish('stopped');
+    };
+    activeAudioAbort = abortPlayback;
+
+    audio.onloadedmetadata = () => {
+      audio.playbackRate = Number(rate) || 1;
+    };
+    audio.onplaying = () => {
+      clearTimeout(loadTimeoutId);
+    };
+    audio.onended = () => finish('ended');
+    audio.onerror = () => finish(null, new Error('Audio stream failed to load.'));
+
+    audio.play().catch((error) => {
+      if (session !== audioSessionId) {
+        finish('stopped');
+      } else {
+        finish(null, error);
+      }
+    });
+  });
+}
+
+function speakChunkWithBrowserVoice(chunk, rate, session) {
+  return new Promise((resolve, reject) => {
+    if (session !== audioSessionId) {
+      resolve('stopped');
+      return;
+    }
+    const voice = selectEnglishVoice();
+    if (!('speechSynthesis' in window) || !voice) {
+      reject(new Error('No browser speech voice is available.'));
+      return;
+    }
+
+    const utterance = new SpeechSynthesisUtterance(chunk);
+    utterance.lang = voice.lang || 'en-US';
+    utterance.voice = voice;
+    utterance.rate = Number(rate) || 1;
+    utterance.onend = () => resolve('ended');
+    utterance.onerror = (event) => {
+      if (event.error === 'canceled' || event.error === 'interrupted') {
+        resolve('stopped');
+      } else {
+        reject(new Error(`Browser speech failed (${event.error}).`));
+      }
+    };
+    window.speechSynthesis.speak(utterance);
+  });
+}
+
+async function speakText({ key, text, rate = 1, onStart, onProgress, onEnd, onError }) {
   if (activeAudioKey === key) {
     stopAllAudio();
     return false;
@@ -205,11 +313,7 @@ function speakText({ key, text, rate = 1, onStart, onProgress, onEnd, onError })
 
   const chunks = splitSpeechChunks(text);
   if (!chunks.length) {
-    onError?.('There is no text to read aloud.');
-    return false;
-  }
-  if (!('speechSynthesis' in window)) {
-    onError?.('Text-to-speech is not supported in this browser.');
+    onError?.('There is no readable text to play.');
     return false;
   }
 
@@ -218,73 +322,44 @@ function speakText({ key, text, rate = 1, onStart, onProgress, onEnd, onError })
   activeAudioCleanup = () => onEnd?.();
   onStart?.();
 
-  const voice = selectEnglishVoice();
-  let index = 0;
+  try {
+    for (let index = 0; index < chunks.length; index += 1) {
+      if (session !== audioSessionId) return false;
+      onProgress?.(index + 1, chunks.length);
 
-  const speakNext = () => {
-    if (session !== audioSessionId) return;
-    if (index >= chunks.length) {
-      if (session === audioSessionId) stopAllAudio();
-      return;
+      let played = false;
+      const urls = getTtsAudioUrls(chunks[index]);
+      for (const url of urls) {
+        if (session !== audioSessionId) return false;
+        try {
+          const outcome = await playSingleAudioUrl(url, rate, session);
+          if (outcome === 'stopped') return false;
+          played = true;
+          break;
+        } catch {
+          // Try the next audio provider.
+        }
+      }
+
+      if (!played) {
+        const outcome = await speakChunkWithBrowserVoice(chunks[index], rate, session);
+        if (outcome === 'stopped') return false;
+      }
     }
 
-    onProgress?.(index + 1, chunks.length);
-    const utterance = new SpeechSynthesisUtterance(chunks[index]);
-    utterance.lang = voice?.lang || 'en-US';
-    if (voice) utterance.voice = voice;
-    utterance.rate = Number(rate) || 1;
-
-    utterance.onend = () => {
-      if (session !== audioSessionId) return;
-      index += 1;
-      speakNext();
-    };
-    utterance.onerror = (event) => {
-      if (session !== audioSessionId) return;
-      if (event.error === 'canceled' || event.error === 'interrupted') return;
+    if (session === audioSessionId) stopAllAudio();
+    return true;
+  } catch {
+    if (session === audioSessionId) {
       stopAllAudio();
-      onError?.('Could not play browser speech audio.');
-    };
-    window.speechSynthesis.speak(utterance);
-  };
-
-  speakNext();
-  return true;
+      onError?.('Could not play audio. Check your internet connection or browser sound settings.');
+    }
+    return false;
+  }
 }
 
-function playWordAudio({ key, word, audioUrl, onStart, onEnd, onError }) {
-  if (activeAudioKey === key) {
-    stopAllAudio();
-    return;
-  }
-  stopAllAudio();
-
-  if (!audioUrl) {
-    speakText({ key, text: word, rate: 0.95, onStart, onEnd, onError });
-    return;
-  }
-
-  const session = audioSessionId;
-  const audio = new Audio(audioUrl);
-  activeAudioKey = key;
-  activeAudioElement = audio;
-  activeAudioCleanup = () => onEnd?.();
-  onStart?.();
-
-  const fallbackToSpeech = () => {
-    if (session !== audioSessionId) return;
-    activeAudioElement = null;
-    activeAudioKey = null;
-    activeAudioCleanup = null;
-    onEnd?.();
-    speakText({ key, text: word, rate: 0.95, onStart, onEnd, onError });
-  };
-
-  audio.addEventListener('ended', () => {
-    if (session === audioSessionId) stopAllAudio();
-  });
-  audio.addEventListener('error', fallbackToSpeech);
-  audio.play().catch(fallbackToSpeech);
+function playWordAudio({ key, word, onStart, onEnd, onError }) {
+  speakText({ key, text: word, rate: 0.95, onStart, onEnd, onError });
 }
 
 function setAudioButtonPlaying(button, playing, idleLabel, playingLabel = 'Stop') {
