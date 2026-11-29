@@ -228,26 +228,7 @@ async function extractDocument() {
       const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
       text = result.value;
     } else {
-      const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs');
-      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs';
-      const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-      if (pdf.numPages > 250) throw new Error('This PDF has more than 250 pages. Choose a shorter document.');
-      const pages = [];
-      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-        showDocumentMessage(`Reading PDF page ${pageNumber} of ${pdf.numPages}…`);
-        const page = await pdf.getPage(pageNumber);
-        const content = await page.getTextContent();
-        const pageText = content.items
-          .filter((item) => typeof item.str === 'string')
-          .map((item) => `${item.str}${item.hasEOL ? '\n' : ' '}`)
-          .join('')
-          .replace(/[ \t]+\n/g, '\n')
-          .replace(/[ \t]{2,}/g, ' ')
-          .trim();
-        if (pageText) pages.push(pageText);
-      }
-      text = pages.join('\n\n');
-      await pdf.destroy();
+      text = await extractPdfText(file);
     }
 
     text = text.replace(/\u0000/g, '').trim();
@@ -269,6 +250,62 @@ async function extractDocument() {
   } finally {
     extractDocumentButton.disabled = false;
   }
+}
+
+async function extractPdfText(file) {
+  const readers = [
+    {
+      name: 'PDF.js 6',
+      module: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs',
+      worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs',
+    },
+    {
+      name: 'PDF.js CDN backup',
+      module: 'https://unpkg.com/pdfjs-dist@6.5.438/build/pdf.mjs',
+      worker: 'https://unpkg.com/pdfjs-dist@6.5.438/build/pdf.worker.mjs',
+    },
+    {
+      name: 'PDF.js compatibility build',
+      module: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149/legacy/build/pdf.mjs',
+      worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149/legacy/build/pdf.worker.mjs',
+    },
+  ];
+  let lastError;
+
+  for (let readerIndex = 0; readerIndex < readers.length; readerIndex += 1) {
+    const reader = readers[readerIndex];
+    let pdf;
+    try {
+      showDocumentMessage(`Loading ${reader.name} (${readerIndex + 1} of ${readers.length})…`);
+      const pdfjs = await import(reader.module);
+      pdfjs.GlobalWorkerOptions.workerSrc = reader.worker;
+      pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      if (pdf.numPages > 250) throw new Error('This PDF has more than 250 pages. Choose a shorter document.');
+
+      const pages = [];
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        showDocumentMessage(`Reading PDF page ${pageNumber} of ${pdf.numPages}…`);
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const pageText = content.items
+          .filter((item) => typeof item.str === 'string')
+          .map((item) => `${item.str}${item.hasEOL ? '\n' : ' '}`)
+          .join('')
+          .replace(/[ \t]+\n/g, '\n')
+          .replace(/[ \t]{2,}/g, ' ')
+          .trim();
+        if (pageText) pages.push(pageText);
+      }
+      return pages.join('\n\n');
+    } catch (error) {
+      lastError = error;
+      if (error.message?.includes('more than 250 pages')) throw error;
+    } finally {
+      if (pdf) await pdf.destroy().catch(() => {});
+    }
+  }
+
+  throw new Error(`PDF reader could not open this file: ${lastError?.message || 'loading failed'}. Check your connection and try again.`);
 }
 
 function splitTranslationChunks(text, maxBytes = 430) {
