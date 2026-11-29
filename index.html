@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f6f2" />
+    <meta name="description" content="A calm workspace for studying English sentences, words, and notes." />
+    <title>Study English — Word by word</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="Study English home">
+        <span class="brand-mark" aria-hidden="true">e</span>
+        <span>little by little</span>
+      </a>
+      <span class="topbar-note">YOUR ENGLISH STUDY SPACE</span>
+    </header>
+
+    <main id="top" class="layout">
+      <section class="intro">
+        <p class="eyebrow">A QUIETER WAY TO LEARN</p>
+        <h1>Make a little<br />progress today.</h1>
+        <p class="intro-copy">Bring a passage, take it sentence by sentence, and keep the words that matter.</p>
+      </section>
+
+      <section class="input-card card" aria-labelledby="passage-heading">
+        <div class="card-heading">
+          <div>
+            <p class="step-label">01 / YOUR READING</p>
+            <h2 id="passage-heading">Start with a passage</h2>
+          </div>
+          <span class="heading-icon" aria-hidden="true">↙</span>
+        </div>
+        <label class="sr-only" for="passage-input">Paste an English passage</label>
+        <textarea id="passage-input" rows="5" placeholder="Paste a paragraph, a few lines from a book, or anything you want to understand…"></textarea>
+        <div class="input-footer">
+          <span id="passage-status" class="muted">Your passage is saved in this browser.</span>
+          <button id="study-button" class="button button-dark" type="button">Study this passage <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+
+      <div class="study-grid">
+        <section class="sentences-panel card" aria-labelledby="sentences-heading">
+          <div class="card-heading compact-heading">
+            <div>
+              <p class="step-label">02 / TAKE YOUR TIME</p>
+              <h2 id="sentences-heading">Your sentences <span id="sentence-count" class="count">0</span></h2>
+            </div>
+          </div>
+          <p class="helper-copy">Choose any word to look it up.</p>
+          <div id="sentence-list" class="sentence-list" aria-live="polite">
+            <div class="empty-state"><span aria-hidden="true">✳</span><p>Your sentences will appear here.<br />Paste something above to begin.</p></div>
+          </div>
+        </section>
+
+        <aside class="side-column">
+          <section class="word-card card" aria-labelledby="word-heading">
+            <p class="step-label">03 / A CLOSER LOOK</p>
+            <h2 id="word-heading">Word lookup</h2>
+            <div id="word-result" class="word-result" aria-live="polite">
+              <div class="word-placeholder"><span aria-hidden="true">↖</span><p>Tap a word in your passage<br />to explore its meaning.</p></div>
+            </div>
+          </section>
+
+          <section class="notes-card card" aria-labelledby="notes-heading">
+            <div class="notes-title">
+              <div>
+                <p class="step-label">04 / REMEMBER THIS</p>
+                <h2 id="notes-heading">My notes</h2>
+              </div>
+              <span class="note-icon" aria-hidden="true">✎</span>
+            </div>
+            <label class="sr-only" for="notes-input">Write your study notes</label>
+            <textarea id="notes-input" rows="5" placeholder="A new word, a question, a thought…"></textarea>
+            <p id="notes-status" class="muted note-status" role="status">Notes save automatically in this browser.</p>
+          </section>
+        </aside>
+      </div>
+      <footer class="page-footer">A small step still moves you forward. <span>✳</span></footer>
+    </main>
+  </body>
+</html>

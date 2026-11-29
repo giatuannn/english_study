@@ -1,0 +1,21 @@
+# Little by little — English study
+
+A small, static English study workspace. It lets you paste a passage, split it into sentences, look up a word, and keep notes.
+
+## Run it while learning
+
+Open `index.html` in a browser. The first version uses plain HTML for the page, CSS for its appearance, and JavaScript for the interactive features. It does not need a build step or package installation.
+
+## Save and privacy
+
+The passage and notes are saved in the current browser using `localStorage`. They stay on that device and browser; they are not synced to an account or uploaded to a server. Word definitions are requested from the public Dictionary API when a word is selected.
+
+## Put it online
+
+This project is a static website, so it can be deployed by connecting this repository to a static hosting service such as GitHub Pages, Netlify, or Cloudflare Pages. Set the published folder to the repository root. No build command is needed. The site becomes public at the host's URL; you can connect a custom domain later.
+
+## Current version limits
+
+- Notes and passages are stored only in the browser where they were entered.
+- Dictionary lookup requires an internet connection and an available response from the public API.
+- PDF/DOCX upload, translation, accounts, and video transcript import are planned for later phases.
