@@ -1,6 +1,6 @@
 # Little by little — English study
 
-A small, static English study workspace. It lets you paste a passage, split it into sentences, look up a word, and keep notes.
+A small, static English study workspace. It lets you paste a passage, split it into sentences, look up a word, translate an English essay, and keep notes.
 
 ## Run it while learning
 
@@ -8,7 +8,7 @@ Open `index.html` in a browser. The first version uses plain HTML for the page, 
 
 ## Save and privacy
 
-The passage and notes are saved in the current browser using `localStorage`. They stay on that device and browser; they are not synced to an account or uploaded to a server. Word definitions are requested from the public Dictionary API when a word is selected.
+The passage, essay, translation, and notes are saved in the current browser using `localStorage`. They stay on that device and browser; they are not synced to an account. Word definitions are requested from the public Dictionary API when a word is selected. Essay text is sent to the MyMemory translation API when you request a translation. Its anonymous tier currently allows 5,000 characters per day, and each request is limited to 500 bytes; the app splits longer essays into smaller requests. Avoid translating private or sensitive text.
 
 ## Put it online
 
@@ -18,4 +18,4 @@ This project is a static website, so it can be deployed by connecting this repos
 
 - Notes and passages are stored only in the browser where they were entered.
 - Dictionary lookup requires an internet connection and an available response from the public API.
-- PDF/DOCX upload, translation, accounts, and video transcript import are planned for later phases.
+- PDF/DOCX upload, accounts, and video transcript import are planned for later phases.
