@@ -75,10 +75,11 @@ documentInput.addEventListener('change', () => {
   extractDocumentButton.disabled = !selectedDocumentFile;
   if (!selectedDocumentFile) {
     documentName.textContent = 'No file chosen · 15 MB maximum';
+    showDocumentMessage('PDF and DOCX text is processed on your device. Scanned PDFs need selectable text; OCR is not included yet.');
     return;
   }
   documentName.textContent = `${selectedDocumentFile.name} · ${formatFileSize(selectedDocumentFile.size)}`;
-  documentResult.textContent = 'Ready to extract. The document file will stay on your device.';
+  showDocumentMessage('Ready to extract. The document file will stay on your device.');
 });
 
 extractDocumentButton.addEventListener('click', extractDocument);
@@ -187,24 +188,73 @@ function showDocumentMessage(message, kind = 'muted') {
   documentResult.replaceChildren(paragraph);
 }
 
+function getDocumentExtension(file) {
+  const match = file.name.toLowerCase().match(/\.([^.]+)$/);
+  if (match) return match[1];
+  if (file.type === 'application/pdf') return 'pdf';
+  if (file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
+  return '';
+}
+
 async function loadMammoth() {
-  if (window.mammoth) return window.mammoth;
-  await new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/mammoth@1.13.0/mammoth.browser.js';
-    script.crossOrigin = 'anonymous';
-    script.onload = resolve;
-    script.onerror = () => reject(new Error('Could not load the DOCX reader. Check your internet connection and try again.'));
-    document.head.append(script);
-  });
-  if (!window.mammoth) throw new Error('The DOCX reader did not start. Please try again later.');
-  return window.mammoth;
+  if (window.mammoth?.extractRawText) return window.mammoth;
+  const sources = [
+    'https://cdn.jsdelivr.net/npm/mammoth@1.13.0/mammoth.browser.min.js',
+    'https://unpkg.com/mammoth@1.13.0/mammoth.browser.min.js',
+  ];
+  let lastError;
+
+  for (const src of sources) {
+    try {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.crossOrigin = 'anonymous';
+        script.onload = resolve;
+        script.onerror = () => {
+          script.remove();
+          reject(new Error('Could not load the DOCX reader. Check your internet connection and try again.'));
+        };
+        document.head.append(script);
+      });
+      if (window.mammoth?.extractRawText) return window.mammoth;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError || new Error('The DOCX reader did not start. Please try again later.');
+}
+
+async function extractDocxText(file) {
+  const buffer = await file.arrayBuffer();
+  const header = new Uint8Array(buffer.slice(0, 4));
+  const isZip = header[0] === 0x50 && header[1] === 0x4b;
+  if (!isZip) {
+    throw new Error('This file does not appear to be a valid DOCX document. If it is an older .doc file, save it as .docx first.');
+  }
+
+  const mammoth = await loadMammoth();
+  try {
+    const result = await mammoth.extractRawText({ arrayBuffer: buffer });
+    return result.value;
+  } catch (error) {
+    const message = error?.message || '';
+    if (/central directory|zip|corrupted|word\/document\.xml/i.test(message)) {
+      throw new Error('This DOCX file could not be read. Make sure it is a valid, unencrypted .docx document.');
+    }
+    throw error;
+  }
 }
 
 async function extractDocument() {
   if (!selectedDocumentFile) return;
   const file = selectedDocumentFile;
-  const extension = file.name.toLowerCase().split('.').pop();
+  const extension = getDocumentExtension(file);
+  if (extension === 'doc') {
+    showDocumentMessage('Legacy .doc files are not supported. Save the file as .docx and try again.', 'document-error');
+    return;
+  }
   if (!['pdf', 'docx'].includes(extension)) {
     showDocumentMessage('Choose a PDF or DOCX file.', 'document-error');
     return;
@@ -222,16 +272,11 @@ async function extractDocument() {
   useDocumentButton.hidden = true;
   showDocumentMessage('Reading your document in this browser…');
   try {
-    let text = '';
-    if (extension === 'docx') {
-      const mammoth = await loadMammoth();
-      const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
-      text = result.value;
-    } else {
-      text = await extractPdfText(file);
-    }
+    const rawText = extension === 'docx'
+      ? await extractDocxText(file)
+      : await extractPdfText(file);
 
-    text = text.replace(/\u0000/g, '').trim();
+    const text = rawText.replace(/\u0000/g, '').trim();
     if (!text) {
       throw new Error(extension === 'pdf'
         ? 'No selectable text was found. This may be a scanned PDF; OCR is not included yet.'
@@ -252,34 +297,94 @@ async function extractDocument() {
   }
 }
 
+function extractPageText(items) {
+  let result = '';
+  let previous = null;
+
+  for (const item of items) {
+    if (typeof item.str !== 'string') continue;
+    const text = item.str;
+    if (previous && text) {
+      const prevY = previous.transform?.[5];
+      const currY = item.transform?.[5];
+      const fontHeight = Math.abs(item.transform?.[3] || item.height || 12);
+      const sameLine = typeof prevY === 'number' && typeof currY === 'number'
+        ? Math.abs(currY - prevY) <= fontHeight * 0.5
+        : true;
+
+      if (!sameLine && !result.endsWith('\n')) {
+        result += '\n';
+      } else if (sameLine && !result.endsWith('\n') && !/\s$/.test(result) && !/^\s/.test(text)) {
+        const prevEndX = (previous.transform?.[4] ?? 0) + (previous.width ?? 0);
+        const currX = item.transform?.[4] ?? prevEndX;
+        if (currX - prevEndX > fontHeight * 0.15) {
+          result += ' ';
+        }
+      }
+    }
+    result += text;
+    if (item.hasEOL && !result.endsWith('\n')) {
+      result += '\n';
+    }
+    if (text) previous = item;
+  }
+
+  return result
+    .replace(/\uFB00/g, 'ff')
+    .replace(/\uFB01/g, 'fi')
+    .replace(/\uFB02/g, 'fl')
+    .replace(/\uFB03/g, 'ffi')
+    .replace(/\uFB04/g, 'ffl')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 async function extractPdfText(file) {
+  const fileBytes = new Uint8Array(await file.arrayBuffer());
   const readers = [
     {
       name: 'PDF.js 6',
-      module: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs',
-      worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs',
+      module: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.mjs',
+      worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.worker.mjs',
+      cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/cmaps/',
+      standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/standard_fonts/',
     },
     {
       name: 'PDF.js CDN backup',
-      module: 'https://unpkg.com/pdfjs-dist@6.5.438/build/pdf.mjs',
-      worker: 'https://unpkg.com/pdfjs-dist@6.5.438/build/pdf.worker.mjs',
+      module: 'https://unpkg.com/pdfjs-dist@6.5.438/legacy/build/pdf.mjs',
+      worker: 'https://unpkg.com/pdfjs-dist@6.5.438/legacy/build/pdf.worker.mjs',
+      cMapUrl: 'https://unpkg.com/pdfjs-dist@6.5.438/cmaps/',
+      standardFontDataUrl: 'https://unpkg.com/pdfjs-dist@6.5.438/standard_fonts/',
     },
     {
-      name: 'PDF.js compatibility build',
+      name: 'PDF.js 5 fallback',
       module: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149/legacy/build/pdf.mjs',
       worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149/legacy/build/pdf.worker.mjs',
+      cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149/cmaps/',
+      standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149/standard_fonts/',
     },
   ];
   let lastError;
 
   for (let readerIndex = 0; readerIndex < readers.length; readerIndex += 1) {
     const reader = readers[readerIndex];
+    let loadingTask;
     let pdf;
     try {
       showDocumentMessage(`Loading ${reader.name} (${readerIndex + 1} of ${readers.length})…`);
+      // Clear any cached fake worker from a previous PDF.js version before importing another build.
+      delete globalThis.pdfjsWorker;
       const pdfjs = await import(reader.module);
       pdfjs.GlobalWorkerOptions.workerSrc = reader.worker;
-      pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      loadingTask = pdfjs.getDocument({
+        data: fileBytes.slice(),
+        cMapUrl: reader.cMapUrl,
+        cMapPacked: true,
+        standardFontDataUrl: reader.standardFontDataUrl,
+      });
+      pdf = await loadingTask.promise;
       if (pdf.numPages > 250) throw new Error('This PDF has more than 250 pages. Choose a shorter document.');
 
       const pages = [];
@@ -287,21 +392,27 @@ async function extractPdfText(file) {
         showDocumentMessage(`Reading PDF page ${pageNumber} of ${pdf.numPages}…`);
         const page = await pdf.getPage(pageNumber);
         const content = await page.getTextContent();
-        const pageText = content.items
-          .filter((item) => typeof item.str === 'string')
-          .map((item) => `${item.str}${item.hasEOL ? '\n' : ' '}`)
-          .join('')
-          .replace(/[ \t]+\n/g, '\n')
-          .replace(/[ \t]{2,}/g, ' ')
-          .trim();
+        const pageText = extractPageText(content.items);
         if (pageText) pages.push(pageText);
       }
       return pages.join('\n\n');
     } catch (error) {
+      if (error?.name === 'PasswordException') {
+        throw new Error('This PDF is password-protected. Unlock it first and try again.');
+      }
+      if (error?.name === 'InvalidPDFException' || error?.name === 'MissingPDFException' || error?.name === 'FormatError') {
+        throw new Error('This file does not appear to be a valid PDF document.');
+      }
+      if (error?.message?.includes('more than 250 pages')) {
+        throw error;
+      }
       lastError = error;
-      if (error.message?.includes('more than 250 pages')) throw error;
     } finally {
-      if (pdf) await pdf.destroy().catch(() => {});
+      if (typeof loadingTask?.destroy === 'function') {
+        await loadingTask.destroy().catch(() => {});
+      } else if (typeof pdf?.destroy === 'function') {
+        await pdf.destroy().catch(() => {});
+      }
     }
   }
 
