@@ -25,10 +25,33 @@
         <p class="intro-copy">Bring a passage, take it sentence by sentence, and keep the words that matter.</p>
       </section>
 
+      <section class="document-card card" aria-labelledby="document-heading">
+        <div class="card-heading">
+          <div>
+            <p class="step-label">01 / STUDY A FILE</p>
+            <h2 id="document-heading">Upload a PDF or Word document</h2>
+          </div>
+          <span class="document-icon" aria-hidden="true">↥</span>
+        </div>
+        <p class="document-intro">We extract the text in your browser, then you can send it to sentence study and essay translation.</p>
+        <div class="document-controls">
+          <label class="file-picker" for="document-input">
+            <span aria-hidden="true">＋</span> Choose a PDF or DOCX
+            <input id="document-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+          </label>
+          <span id="document-name" class="muted">No file chosen · 15 MB maximum</span>
+          <button id="extract-document-button" class="button button-outline" type="button" disabled>Extract text</button>
+        </div>
+        <div id="document-result" class="document-result" aria-live="polite">
+          <p class="muted">PDF and DOCX text is processed on your device. Scanned PDFs need selectable text; OCR is not included yet.</p>
+        </div>
+        <button id="use-document-button" class="button button-dark use-document-button" type="button" hidden>Use this text for studying and translation <span aria-hidden="true">→</span></button>
+      </section>
+
       <section class="input-card card" aria-labelledby="passage-heading">
         <div class="card-heading">
           <div>
-            <p class="step-label">01 / YOUR READING</p>
+          <p class="step-label">02 / YOUR READING</p>
             <h2 id="passage-heading">Start with a passage</h2>
           </div>
           <span class="heading-icon" aria-hidden="true">↙</span>
@@ -44,7 +67,7 @@
       <section class="translate-card card" aria-labelledby="translate-heading">
         <div class="card-heading">
           <div>
-            <p class="step-label">02 / UNDERSTAND THE WHOLE THING</p>
+            <p class="step-label">03 / UNDERSTAND THE WHOLE THING</p>
             <h2 id="translate-heading">Translate an essay</h2>
           </div>
           <span class="translate-icon" aria-hidden="true">文</span>
@@ -90,7 +113,7 @@
         <section class="sentences-panel card" aria-labelledby="sentences-heading">
           <div class="card-heading compact-heading">
             <div>
-              <p class="step-label">03 / TAKE YOUR TIME</p>
+              <p class="step-label">04 / TAKE YOUR TIME</p>
               <h2 id="sentences-heading">Your sentences <span id="sentence-count" class="count">0</span></h2>
             </div>
           </div>
@@ -102,7 +125,7 @@
 
         <aside class="side-column">
           <section class="word-card card" aria-labelledby="word-heading">
-            <p class="step-label">04 / A CLOSER LOOK</p>
+            <p class="step-label">05 / A CLOSER LOOK</p>
             <h2 id="word-heading">Word lookup</h2>
             <div id="word-result" class="word-result" aria-live="polite">
               <div class="word-placeholder"><span aria-hidden="true">↖</span><p>Tap a word in your passage<br />to explore its meaning.</p></div>
@@ -112,7 +135,7 @@
           <section class="notes-card card" aria-labelledby="notes-heading">
             <div class="notes-title">
               <div>
-                <p class="step-label">05 / REMEMBER THIS</p>
+                <p class="step-label">06 / REMEMBER THIS</p>
                 <h2 id="notes-heading">My notes</h2>
               </div>
               <span class="note-icon" aria-hidden="true">✎</span>

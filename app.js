@@ -13,6 +13,14 @@ const usePassageButton = document.querySelector('#use-passage-button');
 const translationOutput = document.querySelector('#translation-output');
 const translationStatus = document.querySelector('#translation-status');
 const copyTranslationButton = document.querySelector('#copy-translation-button');
+const documentInput = document.querySelector('#document-input');
+const documentName = document.querySelector('#document-name');
+const extractDocumentButton = document.querySelector('#extract-document-button');
+const documentResult = document.querySelector('#document-result');
+const useDocumentButton = document.querySelector('#use-document-button');
+
+let selectedDocumentFile = null;
+let extractedDocumentText = '';
 
 const storageKeys = {
   passage: 'little-by-little:passage',
@@ -58,6 +66,33 @@ copyTranslationButton.addEventListener('click', async () => {
   } catch {
     translationStatus.textContent = 'Copy failed. Select the translation text and copy it manually.';
   }
+});
+
+documentInput.addEventListener('change', () => {
+  selectedDocumentFile = documentInput.files?.[0] ?? null;
+  extractedDocumentText = '';
+  useDocumentButton.hidden = true;
+  extractDocumentButton.disabled = !selectedDocumentFile;
+  if (!selectedDocumentFile) {
+    documentName.textContent = 'No file chosen · 15 MB maximum';
+    return;
+  }
+  documentName.textContent = `${selectedDocumentFile.name} · ${formatFileSize(selectedDocumentFile.size)}`;
+  documentResult.textContent = 'Ready to extract. The document file will stay on your device.';
+});
+
+extractDocumentButton.addEventListener('click', extractDocument);
+
+useDocumentButton.addEventListener('click', () => {
+  if (!extractedDocumentText) return;
+  passageInput.value = extractedDocumentText;
+  essayInput.value = extractedDocumentText;
+  localStorage.setItem(storageKeys.passage, extractedDocumentText);
+  localStorage.setItem(storageKeys.essay, extractedDocumentText);
+  renderSentences(extractedDocumentText);
+  passageStatus.textContent = 'Document text loaded and saved in this browser.';
+  clearSavedTranslation('Document text loaded. Translate it when you’re ready.');
+  document.querySelector('#passage-heading').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 let passageSaveTimer;
@@ -137,6 +172,103 @@ function clearSavedTranslation(message) {
   }));
   copyTranslationButton.disabled = true;
   translationStatus.textContent = message;
+}
+
+function formatFileSize(size) {
+  return size < 1024 * 1024
+    ? `${Math.max(1, Math.round(size / 1024))} KB`
+    : `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function showDocumentMessage(message, kind = 'muted') {
+  const paragraph = document.createElement('p');
+  paragraph.className = kind;
+  paragraph.textContent = message;
+  documentResult.replaceChildren(paragraph);
+}
+
+async function loadMammoth() {
+  if (window.mammoth) return window.mammoth;
+  await new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mammoth@1.13.0/mammoth.browser.js';
+    script.crossOrigin = 'anonymous';
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Could not load the DOCX reader. Check your internet connection and try again.'));
+    document.head.append(script);
+  });
+  if (!window.mammoth) throw new Error('The DOCX reader did not start. Please try again later.');
+  return window.mammoth;
+}
+
+async function extractDocument() {
+  if (!selectedDocumentFile) return;
+  const file = selectedDocumentFile;
+  const extension = file.name.toLowerCase().split('.').pop();
+  if (!['pdf', 'docx'].includes(extension)) {
+    showDocumentMessage('Choose a PDF or DOCX file.', 'document-error');
+    return;
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    showDocumentMessage('This file is over the 15 MB limit. Choose a smaller document.', 'document-error');
+    return;
+  }
+  if (file.size === 0) {
+    showDocumentMessage('This file is empty. Choose another document.', 'document-error');
+    return;
+  }
+
+  extractDocumentButton.disabled = true;
+  useDocumentButton.hidden = true;
+  showDocumentMessage('Reading your document in this browser…');
+  try {
+    let text = '';
+    if (extension === 'docx') {
+      const mammoth = await loadMammoth();
+      const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      text = result.value;
+    } else {
+      const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs';
+      const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      if (pdf.numPages > 250) throw new Error('This PDF has more than 250 pages. Choose a shorter document.');
+      const pages = [];
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        showDocumentMessage(`Reading PDF page ${pageNumber} of ${pdf.numPages}…`);
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const pageText = content.items
+          .filter((item) => typeof item.str === 'string')
+          .map((item) => `${item.str}${item.hasEOL ? '\n' : ' '}`)
+          .join('')
+          .replace(/[ \t]+\n/g, '\n')
+          .replace(/[ \t]{2,}/g, ' ')
+          .trim();
+        if (pageText) pages.push(pageText);
+      }
+      text = pages.join('\n\n');
+      await pdf.destroy();
+    }
+
+    text = text.replace(/\u0000/g, '').trim();
+    if (!text) {
+      throw new Error(extension === 'pdf'
+        ? 'No selectable text was found. This may be a scanned PDF; OCR is not included yet.'
+        : 'No text was found in this DOCX file.');
+    }
+    if (text.length > 100000) {
+      throw new Error('This document contains over 100,000 characters. Upload a shorter document or paste one section at a time.');
+    }
+
+    extractedDocumentText = text;
+    showDocumentMessage(`Text extracted from ${file.name} · ${text.length.toLocaleString()} characters. You can now send it to sentence study and translation.`, 'document-success');
+    useDocumentButton.hidden = false;
+  } catch (error) {
+    extractedDocumentText = '';
+    showDocumentMessage(error.message || 'Could not read this file. Make sure it is a valid PDF or DOCX.', 'document-error');
+  } finally {
+    extractDocumentButton.disabled = false;
+  }
 }
 
 function splitTranslationChunks(text, maxBytes = 430) {
