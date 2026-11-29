@@ -4,148 +4,301 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f6f2" />
-    <meta name="description" content="A calm workspace for studying English sentences, words, and notes." />
+    <meta name="description" content="A calm workspace for studying English sentences, words, audio, files, videos, and translations." />
     <title>Study English — Word by word</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="app.js" defer></script>
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="#top" aria-label="Study English home">
+      <a class="brand" href="#study" aria-label="Study English home">
         <span class="brand-mark" aria-hidden="true">e</span>
         <span>little by little</span>
       </a>
-      <span class="topbar-note">YOUR ENGLISH STUDY SPACE</span>
+      <nav class="page-nav" aria-label="Study sections">
+        <a class="nav-link" href="#study" data-page-link="study" aria-current="page">Study</a>
+        <a class="nav-link" href="#translate" data-page-link="translate">Translate essay</a>
+        <a class="nav-link" href="#upload" data-page-link="upload">Upload files</a>
+        <a class="nav-link" href="#video" data-page-link="video">Video link</a>
+      </nav>
     </header>
 
     <main id="top" class="layout">
-      <section class="intro">
-        <p class="eyebrow">A QUIETER WAY TO LEARN</p>
-        <h1>Make a little<br />progress today.</h1>
-        <p class="intro-copy">Bring a passage, take it sentence by sentence, and keep the words that matter.</p>
-      </section>
+      <!-- PAGE 1: STUDY (PASSAGE, SENTENCES, WORD LOOKUP, SAVED WORDS, NOTES) -->
+      <div class="page-view" data-page="study">
+        <section class="intro">
+          <p class="eyebrow">A QUIETER WAY TO LEARN</p>
+          <h1>Make a little<br />progress today.</h1>
+          <p class="intro-copy">Bring a passage, listen sentence by sentence, look up words on Cambridge, and keep the ones that matter.</p>
+        </section>
 
-      <section class="document-card card" aria-labelledby="document-heading">
-        <div class="card-heading">
-          <div>
-            <p class="step-label">01 / STUDY A FILE</p>
-            <h2 id="document-heading">Upload a PDF or Word document</h2>
-          </div>
-          <span class="document-icon" aria-hidden="true">↥</span>
-        </div>
-        <p class="document-intro">We extract the text in your browser, then you can send it to sentence study and essay translation.</p>
-        <div class="document-controls">
-          <label class="file-picker" for="document-input">
-            <span aria-hidden="true">＋</span> Choose a PDF or DOCX
-            <input id="document-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
-          </label>
-          <span id="document-name" class="muted">No file chosen · 15 MB maximum</span>
-          <button id="extract-document-button" class="button button-outline" type="button" disabled>Extract text</button>
-        </div>
-        <div id="document-result" class="document-result" aria-live="polite">
-          <p class="muted">PDF and DOCX text is processed on your device. Scanned PDFs need selectable text; OCR is not included yet.</p>
-        </div>
-        <button id="use-document-button" class="button button-dark use-document-button" type="button" hidden>Use this text for studying and translation <span aria-hidden="true">→</span></button>
-      </section>
-
-      <section class="input-card card" aria-labelledby="passage-heading">
-        <div class="card-heading">
-          <div>
-          <p class="step-label">02 / YOUR READING</p>
-            <h2 id="passage-heading">Start with a passage</h2>
-          </div>
-          <span class="heading-icon" aria-hidden="true">↙</span>
-        </div>
-        <label class="sr-only" for="passage-input">Paste an English passage</label>
-        <textarea id="passage-input" rows="5" placeholder="Paste a paragraph, a few lines from a book, or anything you want to understand…"></textarea>
-        <div class="input-footer">
-          <span id="passage-status" class="muted">Your passage is saved in this browser.</span>
-          <button id="study-button" class="button button-dark" type="button">Study this passage <span aria-hidden="true">→</span></button>
-        </div>
-      </section>
-
-      <section class="translate-card card" aria-labelledby="translate-heading">
-        <div class="card-heading">
-          <div>
-            <p class="step-label">03 / UNDERSTAND THE WHOLE THING</p>
-            <h2 id="translate-heading">Translate an essay</h2>
-          </div>
-          <span class="translate-icon" aria-hidden="true">文</span>
-        </div>
-        <p class="translate-intro">Paste an essay or longer passage and read a translation beside the original.</p>
-        <div class="translation-language-row">
-          <span class="language-label">From <strong>English</strong></span>
-          <span class="language-arrow" aria-hidden="true">→</span>
-          <label class="language-label" for="target-language">Translate to
-            <select id="target-language">
-              <option value="vi" selected>Vietnamese</option>
-              <option value="ja">Japanese</option>
-              <option value="ko">Korean</option>
-              <option value="fr">French</option>
-              <option value="es">Spanish</option>
-              <option value="de">German</option>
-            </select>
-          </label>
-          <button id="use-passage-button" class="text-button" type="button">Use the passage above</button>
-        </div>
-        <div class="translation-columns">
-          <div class="translation-column">
-            <label class="column-label" for="essay-input">Original essay</label>
-            <textarea id="essay-input" rows="8" placeholder="Paste your essay here…"></textarea>
-          </div>
-          <div class="translation-column">
-            <div class="translation-output-heading">
-              <span class="column-label">Translation</span>
-              <button id="copy-translation-button" class="text-button" type="button" disabled>Copy</button>
-            </div>
-            <div id="translation-output" class="translation-output" aria-live="polite" aria-label="Essay translation">
-              <p class="output-placeholder">Your translation will appear here.</p>
-            </div>
-          </div>
-        </div>
-        <div class="translation-footer">
-          <p id="translation-status" class="muted" role="status">Translations are sent to MyMemory. Free anonymous use is limited to 5,000 characters per day.</p>
-          <button id="translate-button" class="button button-dark" type="button">Translate essay <span aria-hidden="true">→</span></button>
-        </div>
-      </section>
-
-      <div class="study-grid">
-        <section class="sentences-panel card" aria-labelledby="sentences-heading">
-          <div class="card-heading compact-heading">
+        <section class="input-card card" aria-labelledby="passage-heading">
+          <div class="card-heading">
             <div>
-              <p class="step-label">04 / TAKE YOUR TIME</p>
-              <h2 id="sentences-heading">Your sentences <span id="sentence-count" class="count">0</span></h2>
+              <p class="step-label">01 / YOUR READING</p>
+              <h2 id="passage-heading">Start with a passage</h2>
+            </div>
+            <div class="audio-toolbar">
+              <label class="rate-picker" for="passage-rate">
+                <span class="sr-only">Reading speed</span>
+                <select id="passage-rate" class="rate-select" aria-label="Passage audio speed">
+                  <option value="0.8">0.8×</option>
+                  <option value="1" selected>1.0×</option>
+                  <option value="1.2">1.2×</option>
+                </select>
+              </label>
+              <button id="listen-passage-button" class="button button-outline audio-button" type="button">
+                <span class="audio-icon" aria-hidden="true">▶</span>
+                <span>Listen</span>
+              </button>
             </div>
           </div>
-          <p class="helper-copy">Choose any word to look it up.</p>
-          <div id="sentence-list" class="sentence-list" aria-live="polite">
-            <div class="empty-state"><span aria-hidden="true">✳</span><p>Your sentences will appear here.<br />Paste something above to begin.</p></div>
+          <label class="sr-only" for="passage-input">Paste an English passage</label>
+          <textarea id="passage-input" rows="5" placeholder="Paste a paragraph, a few lines from a book, or anything you want to understand…"></textarea>
+          <div class="input-footer">
+            <span id="passage-status" class="muted">Your passage is saved in this browser.</span>
+            <div class="footer-actions">
+              <button id="send-passage-translate-button" class="button button-outline" type="button">Translate essay</button>
+              <button id="study-button" class="button button-dark" type="button">Study this passage <span aria-hidden="true">→</span></button>
+            </div>
           </div>
         </section>
 
-        <aside class="side-column">
-          <section class="word-card card" aria-labelledby="word-heading">
-            <p class="step-label">05 / A CLOSER LOOK</p>
-            <h2 id="word-heading">Word lookup</h2>
-            <div id="word-result" class="word-result" aria-live="polite">
-              <div class="word-placeholder"><span aria-hidden="true">↖</span><p>Tap a word in your passage<br />to explore its meaning.</p></div>
+        <div class="study-grid">
+          <section class="sentences-panel card" aria-labelledby="sentences-heading">
+            <div class="card-heading compact-heading">
+              <div>
+                <p class="step-label">02 / TAKE YOUR TIME</p>
+                <h2 id="sentences-heading">Your sentences <span id="sentence-count" class="count">0</span></h2>
+              </div>
+            </div>
+            <p class="helper-copy">Tap any word to look it up, or press the speaker icon to hear a sentence.</p>
+            <div id="sentence-list" class="sentence-list" aria-live="polite">
+              <div class="empty-state"><span aria-hidden="true">✳</span><p>Your sentences will appear here.<br />Paste something above to begin.</p></div>
             </div>
           </section>
 
-          <section class="notes-card card" aria-labelledby="notes-heading">
-            <div class="notes-title">
-              <div>
-                <p class="step-label">06 / REMEMBER THIS</p>
-                <h2 id="notes-heading">My notes</h2>
+          <aside class="side-column">
+            <section class="word-card card" aria-labelledby="word-heading">
+              <div class="card-heading compact-heading">
+                <div>
+                  <p class="step-label">03 / A CLOSER LOOK</p>
+                  <h2 id="word-heading">Word lookup</h2>
+                </div>
+                <a class="cambridge-badge" href="https://dictionary.cambridge.org/us/" target="_blank" rel="noopener noreferrer">Cambridge US ↗</a>
               </div>
-              <span class="note-icon" aria-hidden="true">✎</span>
-            </div>
-            <label class="sr-only" for="notes-input">Write your study notes</label>
-            <textarea id="notes-input" rows="5" placeholder="A new word, a question, a thought…"></textarea>
-            <p id="notes-status" class="muted note-status" role="status">Notes save automatically in this browser.</p>
-          </section>
-        </aside>
+              <form id="word-search-form" class="word-search-form">
+                <label class="sr-only" for="word-search-input">Search an English word</label>
+                <input id="word-search-input" type="search" placeholder="Type a word to look up…" autocomplete="off" />
+                <button class="button button-outline" type="submit">Look up</button>
+              </form>
+              <div id="word-result" class="word-result" aria-live="polite">
+                <div class="word-placeholder"><span aria-hidden="true">↖</span><p>Tap a word in your passage<br />or type one above to explore its meaning.</p></div>
+              </div>
+            </section>
+
+            <section class="saved-words-card card" aria-labelledby="saved-words-heading">
+              <div class="card-heading compact-heading">
+                <div>
+                  <p class="step-label">04 / WORD BANK</p>
+                  <h2 id="saved-words-heading">Saved words <span id="saved-word-count" class="count">0</span></h2>
+                </div>
+                <button id="clear-saved-words-button" class="text-button" type="button" hidden>Clear all</button>
+              </div>
+              <div id="saved-words-list" class="saved-words-list" aria-live="polite">
+                <p class="muted saved-words-empty">Save words from Word lookup to review them anytime.</p>
+              </div>
+            </section>
+
+            <section class="notes-card card" aria-labelledby="notes-heading">
+              <div class="notes-title">
+                <div>
+                  <p class="step-label">05 / REMEMBER THIS</p>
+                  <h2 id="notes-heading">My notes</h2>
+                </div>
+                <span class="note-icon" aria-hidden="true">✎</span>
+              </div>
+              <label class="sr-only" for="notes-input">Write your study notes</label>
+              <textarea id="notes-input" rows="5" placeholder="A new word, a question, a thought…"></textarea>
+              <p id="notes-status" class="muted note-status" role="status">Notes save automatically in this browser.</p>
+            </section>
+          </aside>
+        </div>
       </div>
+
+      <!-- PAGE 2: TRANSLATE ESSAY -->
+      <div class="page-view" data-page="translate" hidden>
+        <section class="intro compact-intro">
+          <p class="eyebrow">UNDERSTAND THE WHOLE THING</p>
+          <h1>Translate an essay.</h1>
+          <p class="intro-copy">Read a translation beside the original English text and listen to the full essay out loud.</p>
+        </section>
+
+        <section class="translate-card card" aria-labelledby="translate-heading">
+          <div class="card-heading">
+            <div>
+              <p class="step-label">ESSAY TRANSLATION &amp; AUDIO</p>
+              <h2 id="translate-heading">Original &amp; translation</h2>
+            </div>
+            <div class="audio-toolbar">
+              <label class="rate-picker" for="essay-rate">
+                <span class="sr-only">Essay audio speed</span>
+                <select id="essay-rate" class="rate-select" aria-label="Essay audio speed">
+                  <option value="0.8">0.8×</option>
+                  <option value="1" selected>1.0×</option>
+                  <option value="1.2">1.2×</option>
+                </select>
+              </label>
+              <button id="listen-essay-button" class="button button-outline audio-button" type="button">
+                <span class="audio-icon" aria-hidden="true">▶</span>
+                <span>Listen to essay</span>
+              </button>
+            </div>
+          </div>
+          <div class="translation-language-row">
+            <span class="language-label">From <strong>English</strong></span>
+            <span class="language-arrow" aria-hidden="true">→</span>
+            <label class="language-label" for="target-language">Translate to
+              <select id="target-language">
+                <option value="vi" selected>Vietnamese</option>
+                <option value="ja">Japanese</option>
+                <option value="ko">Korean</option>
+                <option value="fr">French</option>
+                <option value="es">Spanish</option>
+                <option value="de">German</option>
+              </select>
+            </label>
+            <button id="use-passage-button" class="text-button" type="button">Load from Study passage</button>
+          </div>
+          <div class="translation-columns">
+            <div class="translation-column">
+              <label class="column-label" for="essay-input">Original essay</label>
+              <textarea id="essay-input" rows="10" placeholder="Paste your essay here…"></textarea>
+            </div>
+            <div class="translation-column">
+              <div class="translation-output-heading">
+                <span class="column-label">Translation</span>
+                <button id="copy-translation-button" class="text-button" type="button" disabled>Copy</button>
+              </div>
+              <div id="translation-output" class="translation-output" aria-live="polite" aria-label="Essay translation">
+                <p class="output-placeholder">Your translation will appear here.</p>
+              </div>
+            </div>
+          </div>
+          <div class="translation-footer">
+            <p id="translation-status" class="muted" role="status">Translations are sent to MyMemory. Free anonymous use is limited to 5,000 characters per day.</p>
+            <div class="footer-actions">
+              <button id="study-essay-button" class="button button-outline" type="button">Study sentences</button>
+              <button id="translate-button" class="button button-dark" type="button">Translate essay <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- PAGE 3: UPLOAD FILES -->
+      <div class="page-view" data-page="upload" hidden>
+        <section class="intro compact-intro">
+          <p class="eyebrow">STUDY FROM DOCUMENTS</p>
+          <h1>Upload a PDF or Word file.</h1>
+          <p class="intro-copy">Text is extracted directly in your browser, then you can send it to Study or Translate.</p>
+        </section>
+
+        <section class="document-card card" aria-labelledby="document-heading">
+          <div class="card-heading">
+            <div>
+              <p class="step-label">CLIENT-SIDE EXTRACTION</p>
+              <h2 id="document-heading">Choose or drop a document</h2>
+            </div>
+            <span class="document-icon" aria-hidden="true">↥</span>
+          </div>
+          <p class="document-intro">Supports PDF and DOCX files up to 15 MB. Your file never leaves your device.</p>
+
+          <div id="document-dropzone" class="dropzone">
+            <div class="document-controls">
+              <label class="file-picker" for="document-input">
+                <span aria-hidden="true">＋</span> Choose a PDF or DOCX
+                <input id="document-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+              </label>
+              <span id="document-name" class="muted">No file chosen · 15 MB maximum</span>
+              <button id="extract-document-button" class="button button-dark" type="button" disabled>Extract text</button>
+            </div>
+            <p class="muted dropzone-hint">Or drag and drop a PDF / DOCX file into this box.</p>
+          </div>
+
+          <div id="document-result" class="document-result" aria-live="polite">
+            <p class="muted">PDF and DOCX text is processed on your device. Scanned PDFs need selectable text; OCR is not included yet.</p>
+          </div>
+
+          <div id="document-preview-wrap" class="document-preview-wrap" hidden>
+            <label class="column-label" for="document-preview">Extracted text preview</label>
+            <textarea id="document-preview" rows="8" readonly></textarea>
+            <div class="action-row">
+              <button id="use-document-study-button" class="button button-dark" type="button">Study this text <span aria-hidden="true">→</span></button>
+              <button id="use-document-translate-button" class="button button-outline" type="button">Translate this text <span aria-hidden="true">→</span></button>
+              <button id="use-document-button" class="button button-outline" type="button">Send to both</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- PAGE 4: PASTE VIDEO LINK -->
+      <div class="page-view" data-page="video" hidden>
+        <section class="intro compact-intro">
+          <p class="eyebrow">LEARN FROM VIDEO</p>
+          <h1>Paste a video link.</h1>
+          <p class="intro-copy">Watch an English video beside its transcript or subtitle file, then send the lines to Study or Translate.</p>
+        </section>
+
+        <section class="video-card card" aria-labelledby="video-heading">
+          <div class="card-heading">
+            <div>
+              <p class="step-label">VIDEO WORKSPACE</p>
+              <h2 id="video-heading">Load a video URL</h2>
+            </div>
+            <span class="video-icon" aria-hidden="true">▶</span>
+          </div>
+          <p class="document-intro">Supports YouTube links (<code>youtube.com</code>, <code>youtu.be</code>), Vimeo links, or direct <code>.mp4</code> / <code>.webm</code> video URLs.</p>
+
+          <form id="video-form" class="video-url-row">
+            <label class="sr-only" for="video-url-input">Paste a video link</label>
+            <input id="video-url-input" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" />
+            <button id="load-video-button" class="button button-dark" type="submit">Load video</button>
+            <button id="clear-video-button" class="button button-outline" type="button">Clear</button>
+          </form>
+          <p id="video-status" class="muted video-status" role="status">Paste a video link to preview it here.</p>
+
+          <div class="video-grid">
+            <div class="video-player-column">
+              <div id="video-player-box" class="video-player-box">
+                <div class="video-placeholder">
+                  <span aria-hidden="true">▶</span>
+                  <p>Your video player will appear here.</p>
+                </div>
+              </div>
+              <div id="video-external-wrap" class="video-external-wrap" hidden>
+                <a id="video-external-link" class="text-button" href="#" target="_blank" rel="noopener noreferrer">Open original video ↗</a>
+              </div>
+            </div>
+
+            <div class="video-transcript-column">
+              <div class="transcript-header">
+                <label class="column-label" for="video-transcript-input">Transcript or subtitles</label>
+                <label class="text-button subtitle-picker" for="subtitle-file-input">
+                  Import .srt / .vtt / .txt
+                  <input id="subtitle-file-input" type="file" accept=".srt,.vtt,.txt,text/plain,text/vtt" />
+                </label>
+              </div>
+              <textarea id="video-transcript-input" rows="10" placeholder="Paste the video transcript here, or import a .srt / .vtt subtitle file…"></textarea>
+              <p id="video-transcript-status" class="muted">Tip: On YouTube, click “Show transcript” below the video and paste it here (automatic fetching requires a backend).</p>
+              <div class="action-row">
+                <button id="study-video-transcript-button" class="button button-dark" type="button">Study transcript <span aria-hidden="true">→</span></button>
+                <button id="translate-video-transcript-button" class="button button-outline" type="button">Translate transcript <span aria-hidden="true">→</span></button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
       <footer class="page-footer">A small step still moves you forward. <span>✳</span></footer>
     </main>
   </body>
